@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-1.5-flash"
 
     GROQ_API_KEY: str | None = None
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     PRIMARY_LLM_PROVIDER: Literal["gemini", "groq"] = "groq"
 

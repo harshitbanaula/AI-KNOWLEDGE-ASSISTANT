@@ -66,3 +66,16 @@ class DocumentRepository:
     async def delete(self, document: Document) -> None:
         await self.db.delete(document)
         await self.db.commit()
+        
+    async def update_status(
+        self,
+        document: Document,
+        status: DocumentStatus,
+        chunk_count: int | None = None,
+    ) -> Document:
+        document.status = status
+        if chunk_count is not None:
+            document.chunk_count = chunk_count
+        await self.db.commit()
+        await self.db.refresh(document)
+        return document

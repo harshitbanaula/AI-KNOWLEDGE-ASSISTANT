@@ -2,6 +2,8 @@ fastapi
 uvicorn[standard]
 pydantic
 pydantic-settings
+email-validator
+
 sqlalchemy
 asyncpg
 alembic
@@ -12,3 +14,21 @@ python-jose[cryptography]==3.3.0
 passlib==1.7.4
 bcrypt==4.0.1          # pinned: passlib 1.7.4 breaks on bcrypt>=4.1 (removed __about__)
 python-multipart==0.0.20
+
+# --- RAG: document loading ---
+pypdf==5.1.0
+python-docx==1.1.2
+
+# --- RAG: LangChain core + splitting ---
+langchain==0.3.13
+langchain-core==0.3.28
+langchain-community==0.3.13
+langchain-text-splitters==0.3.4
+
+# --- RAG: embeddings ---
+langchain-huggingface==0.1.2
+sentence-transformers==3.3.1
+
+# --- RAG: vector store ---
+langchain-chroma==0.1.4
+chromadb==0.5.23
