@@ -14,6 +14,9 @@ class SendMessageRequest(BaseModel):
     # If omitted, a new session is created automatically.
     session_id: uuid.UUID | None = None
     content: str = Field(min_length=1, max_length=8000)
+    # If omitted, searches across all of the user's indexed documents.
+    # If provided, scopes retrieval to only these documents (multi-document RAG).
+    document_ids: list[uuid.UUID] | None = None
 
 
 class MessageRead(BaseModel):

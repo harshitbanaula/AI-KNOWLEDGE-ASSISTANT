@@ -27,6 +27,12 @@ def _get_vector_store() -> Chroma:
         collection_name=COLLECTION_NAME,
         embedding_function=get_embedding_function(),
         persist_directory=settings.CHROMA_PERSIST_DIR,
+        # Chroma defaults to squared-L2 distance, which produces relevance
+        # scores outside the 0-1 range that similarity_search_with_relevance_scores
+        # expects (langchain's default conversion assumes cosine). Cosine
+        # distance is also the right choice here since our embeddings are
+        # normalized (see embedder.py's normalize_embeddings=True).
+        collection_metadata={"hnsw:space": "cosine"},
     )
 
 
@@ -48,9 +54,8 @@ def add_chunks(
             "filename": filename,
             "chunk_index": i,
         }
-        # PyPDFLoader sets metadata["page"] (0-indexed); only include when present.
         if "page" in chunk.metadata:
-            metadata["page"] = int(chunk.metadata["page"]) + 1  # display as 1-indexed
+            metadata["page"] = int(chunk.metadata["page"]) + 1
         metadatas.append(metadata)
 
     ids = [f"{document_id}_{i}" for i in range(len(chunks))]
@@ -74,12 +79,19 @@ def similarity_search(
     user_id: uuid.UUID,
     document_ids: list[uuid.UUID] | None = None,
     k: int = 5,
+    score_threshold: float = 0.3,
 ) -> list[LCDocument]:
     """
     Retrieves the top-k most relevant chunks, always scoped to the
     requesting user_id so no query can ever surface another user's data.
     Optionally further scoped to a specific set of document_ids
     (multi-document RAG: search across only the docs the user selected).
+
+    Chroma's plain similarity_search always returns k results regardless
+    of how relevant they actually are — a completely unrelated query would
+    still get back the "closest" chunks. score_threshold filters those out
+    so an off-topic question correctly yields no context instead of a
+    false-positive match.
     """
     store = _get_vector_store()
 
@@ -93,4 +105,5 @@ def similarity_search(
     else:
         where = {"user_id": str(user_id)}
 
-    return store.similarity_search(query, k=k, filter=where)
+    results = store.similarity_search_with_relevance_scores(query, k=k, filter=where)
+    return [doc for doc, score in results if score >= score_threshold]

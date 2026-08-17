@@ -32,7 +32,7 @@ async def send_message(
 ) -> SendMessageResponse:
     service = ChatService(db)
     session_id, user_message, assistant_message = await service.send_message(
-        current_user.id, data.session_id, data.content
+        current_user.id, data.session_id, data.content, data.document_ids
     )
     return SendMessageResponse(
         session_id=session_id, user_message=user_message, assistant_message=assistant_message
