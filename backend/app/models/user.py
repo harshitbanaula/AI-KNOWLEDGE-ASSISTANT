@@ -1,6 +1,6 @@
 """
-User table. Root entity — Documents, ChatSessions, etc. (added in later days)
-all have a foreign key back to User.
+User table. Root entity — Documents, ChatSessions, etc. all have a
+foreign key back to User.
 """
 
 import uuid
@@ -23,6 +23,7 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

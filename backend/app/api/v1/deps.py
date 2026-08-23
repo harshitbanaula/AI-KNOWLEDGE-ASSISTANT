@@ -1,7 +1,7 @@
 """
-Shared FastAPI dependencies. `get_current_user` is what protects every
-route that needs auth — just add `current_user: User = Depends(get_current_user)`
-to any endpoint signature.
+Shared FastAPI dependencies. `get_current_user` protects any route that
+needs auth. `get_current_admin` additionally requires is_admin=True —
+used to gate the /admin/* routes.
 """
 
 import uuid
@@ -10,7 +10,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import UnauthorizedException
+from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import decode_token
 from app.database.session import get_db
 from app.models.user import User
@@ -23,7 +23,7 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    token = credentials.credentials  # <-- extract the actual JWT string here
+    token = credentials.credentials
 
     payload = decode_token(token)
     if payload is None or payload.get("type") != "access":
@@ -41,3 +41,9 @@ async def get_current_user(
         raise UnauthorizedException("This account has been deactivated")
 
     return user
+
+
+async def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    if not current_user.is_admin:
+        raise ForbiddenException("Admin access required")
+    return current_user

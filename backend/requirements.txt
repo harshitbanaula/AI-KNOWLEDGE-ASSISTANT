@@ -36,3 +36,5 @@ chromadb
 # llm providers
 langchain-google-genai
 langchain-groq
+
+redis

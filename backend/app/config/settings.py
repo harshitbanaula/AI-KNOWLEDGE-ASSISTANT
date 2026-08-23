@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # --- File Uploads ---
     MAX_UPLOAD_SIZE_MB: int = 20
     UPLOAD_DIR: str = "./uploads"
-
+    REDIS_URL: str = Field(default="redis//localhost:6379/0")
 
 @lru_cache
 def get_settings() -> Settings:
