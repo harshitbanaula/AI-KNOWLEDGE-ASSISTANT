@@ -38,3 +38,9 @@ langchain-google-genai
 langchain-groq
 
 redis
+
+# --- Dev / testing ---
+pytest
+pytest-asyncio
+httpx
+fakeredis
