@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./uploads"
     REDIS_URL: str = Field(default="redis//localhost:6379/0")
 
+    # --- Hybrid search / re-ranking ---
+    HYBRID_SEARCH_ENABLED: bool = True
+    HYBRID_CANDIDATE_K: int = 20  # candidates pulled from vector+BM25 before fusion/re-rank
+    RRF_K: int = 60  # reciprocal rank fusion constant (standard default)
+    RERANK_ENABLED: bool = True
+    RERANK_MODEL_NAME: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    
 @lru_cache
 def get_settings() -> Settings:
     """Cached — .env parsed once per process, not on every import/request."""

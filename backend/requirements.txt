@@ -44,3 +44,5 @@ pytest
 pytest-asyncio
 httpx
 fakeredis
+
+rank-bm25
