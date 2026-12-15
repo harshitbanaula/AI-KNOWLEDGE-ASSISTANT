@@ -11,11 +11,11 @@ class UserCreate(BaseModel):
   email: EmailStr
   password: str = Field(min_length=8, max_length=128)
   full_name: str | None = None
-  
+
 class UserLogin(BaseModel):
   email: EmailStr
   password: str
-  
+
 class UserRead(BaseModel):
   model_config = ConfigDict(from_attributes=True)
   id: uuid.UUID
@@ -32,3 +32,6 @@ class Token(BaseModel):
 class TokenPayload(BaseModel):
   sub: str | None = None
   type: str | None = None
+
+class RefreshRequest(BaseModel):
+  refresh_token: str

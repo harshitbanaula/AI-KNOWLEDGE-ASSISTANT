@@ -107,3 +107,61 @@ def similarity_search(
 
     results = store.similarity_search_with_relevance_scores(query, k=k, filter=where)
     return [doc for doc, score in results if score >= score_threshold]
+
+
+def similarity_search_candidates(
+    query: str,
+    user_id: uuid.UUID,
+    document_ids: list[uuid.UUID] | None = None,
+    k: int = 20,
+) -> list[tuple[LCDocument, float]]:
+    """
+    Like similarity_search, but returns (doc, score) pairs with no
+    score_threshold filtering and a larger k. Used as the vector-search
+    side of hybrid retrieval, where fusion — not a hard cutoff — decides
+    what survives.
+    """
+    store = _get_vector_store()
+
+    if document_ids:
+        where = {
+            "$and": [
+                {"user_id": str(user_id)},
+                {"document_id": {"$in": [str(d) for d in document_ids]}},
+            ]
+        }
+    else:
+        where = {"user_id": str(user_id)}
+
+    return store.similarity_search_with_relevance_scores(query, k=k, filter=where)
+
+
+def get_user_corpus(
+    user_id: uuid.UUID,
+    document_ids: list[uuid.UUID] | None = None,
+) -> list[LCDocument]:
+    """
+    Fetches every chunk belonging to the user (optionally scoped to specific
+    documents) for BM25 indexing. BM25 has no notion of "search the vector
+    store" — it needs the raw corpus in memory to score term overlap, so this
+    rebuilds that corpus per-query. Fine at portfolio/demo scale (hundreds to
+    low-thousands of chunks per user); a real deployment would cache/persist
+    the BM25 index per user and invalidate it on ingest instead.
+    """
+    store = _get_vector_store()
+
+    if document_ids:
+        where = {
+            "$and": [
+                {"user_id": str(user_id)},
+                {"document_id": {"$in": [str(d) for d in document_ids]}},
+            ]
+        }
+    else:
+        where = {"user_id": str(user_id)}
+
+    result = store.get(where=where, include=["documents", "metadatas"])
+    return [
+        LCDocument(page_content=text, metadata=meta)
+        for text, meta in zip(result["documents"], result["metadatas"])
+    ]

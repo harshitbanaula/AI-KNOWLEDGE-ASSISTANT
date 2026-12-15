@@ -1,9 +1,10 @@
 """
-Business logic for document management. Handles the full upload flow:
-validate -> generate a safe on-disk name -> write to disk -> persist
-the DB record -> run the RAG ingestion pipeline (load/split/embed/store).
-Also owns delete (DB row + file on disk + vector store entries together,
-so none of the three ever drift out of sync).
+Business logic for document management. Upload now validates, stores
+the file, and creates the DB row — then returns immediately. The RAG
+ingestion pipeline (load/split/embed/store) runs afterward as a
+background task so the HTTP response isn't blocked on embedding a
+possibly-large file. Also owns delete (DB row + file on disk + vector
+store entries together, so none of the three ever drift out of sync).
 """
 
 import logging
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.settings import settings
 from app.core.exceptions import NotFoundException
+from app.database.session import AsyncSessionLocal
 from app.models.document import Document, DocumentStatus
 from app.repositories.document_repository import DocumentRepository
 from app.services.rag import ingestion_service
@@ -49,24 +51,46 @@ class DocumentService:
             content_type=file.content_type,
             file_size_bytes=len(contents),
         )
-
-        await self.doc_repo.update_status(document, DocumentStatus.PROCESSING)
-        try:
-            chunk_count = ingestion_service.ingest_document(
-                document_id=document.id,
-                user_id=user_id,
-                filename=document.original_filename,
-                file_path=file_path,
-                content_type=file.content_type,
-            )
-            document = await self.doc_repo.update_status(
-                document, DocumentStatus.INDEXED, chunk_count=chunk_count
-            )
-        except Exception:
-            logger.exception("Ingestion failed for document %s", document.id)
-            document = await self.doc_repo.update_status(document, DocumentStatus.FAILED)
-
+        # Ingestion is no longer run here — status stays UPLOADED and the
+        # caller (the route) schedules run_ingestion_task as a background task.
         return document
+
+    @staticmethod
+    async def run_ingestion_task(
+        document_id: uuid.UUID,
+        user_id: uuid.UUID,
+        filename: str,
+        file_path: str,
+        content_type: str,
+    ) -> None:
+        """
+        Runs after the HTTP response has already been sent. Cannot reuse
+        the request's AsyncSession — get_db's `finally` already closed it
+        by the time this runs — so it opens its own from the shared
+        sessionmaker.
+        """
+        async with AsyncSessionLocal() as db:
+            doc_repo = DocumentRepository(db)
+            document = await doc_repo.get_by_id(document_id, user_id)
+            if document is None:
+                logger.warning("Document %s vanished before indexing ran", document_id)
+                return
+
+            await doc_repo.update_status(document, DocumentStatus.PROCESSING)
+            try:
+                chunk_count = ingestion_service.ingest_document(
+                    document_id=document_id,
+                    user_id=user_id,
+                    filename=filename,
+                    file_path=file_path,
+                    content_type=content_type,
+                )
+                await doc_repo.update_status(
+                    document, DocumentStatus.INDEXED, chunk_count=chunk_count
+                )
+            except Exception:
+                logger.exception("Ingestion failed for document %s", document_id)
+                await doc_repo.update_status(document, DocumentStatus.FAILED)
 
     async def get(self, document_id: uuid.UUID, user_id: uuid.UUID) -> Document:
         document = await self.doc_repo.get_by_id(document_id, user_id)

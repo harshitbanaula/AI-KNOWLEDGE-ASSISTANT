@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import get_current_user
 from app.database.session import get_db
+from app.middleware.rate_limit import RateLimiter
 from app.models.user import User
 from app.schemas.chat import (
     ChatSessionRead,
@@ -24,7 +25,11 @@ from app.services.chat_service import ChatService
 router = APIRouter()
 
 
-@router.post("", response_model=SendMessageResponse)
+@router.post(
+    "",
+    response_model=SendMessageResponse,
+    dependencies=[Depends(RateLimiter(times=20, seconds=60))],
+)
 async def send_message(
     data: SendMessageRequest,
     current_user: User = Depends(get_current_user),
